@@ -1,0 +1,20 @@
+[project]
+name = "court-predictor"
+version = "0.1.0"
+description = "Local, read-only Indonesian court survival explorer"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "fastapi>=0.115,<1", "uvicorn>=0.34,<1",
+  "numpy==2.3.5", "scipy==1.18.1", "pandas==2.3.3",
+  "scikit-learn==1.9.1", "scikit-survival==0.28.0",
+  "joblib==1.6.0", "pyarrow==26.0.0", "psutil>=7,<8",
+]
+
+[dependency-groups]
+dev = ["pytest==9.1.1", "pluggy==1.6.0", "httpx>=0.28,<1"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-q --basetemp=.pytest-tmp"
+markers = ["deployment: requires the separate frozen inference bundle or study-specific fixtures"]
