@@ -1,17 +1,15 @@
-param([switch]$Build, [int]$Port = 8765)
+param([switch]$Build, [ValidateRange(1024, 65535)][int]$Port = 8765)
 $ErrorActionPreference = 'Stop'
 Push-Location -LiteralPath $PSScriptRoot
 try {
-    if (-not (Test-Path -LiteralPath '.venv/Scripts/python.exe')) {
-        uv sync --frozen --link-mode copy
-        if ($LASTEXITCODE -ne 0) { throw 'Python dependency setup failed.' }
-    }
+    uv sync --locked --link-mode copy
+    if ($LASTEXITCODE -ne 0) { throw 'Python dependency setup failed.' }
     if ($Build -or -not (Test-Path -LiteralPath 'frontend/dist/index.html')) {
         Push-Location -LiteralPath 'frontend'
         try {
-            npm ci --no-audit --no-fund
+            npm.cmd ci --no-audit --no-fund
             if ($LASTEXITCODE -ne 0) { throw 'Frontend dependency setup failed.' }
-            npm run build
+            npm.cmd run build
             if ($LASTEXITCODE -ne 0) { throw 'Frontend build failed.' }
         } finally { Pop-Location }
     }

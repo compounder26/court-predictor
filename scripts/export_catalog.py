@@ -1,9 +1,11 @@
 """Export aggregates from verified prepared projections; never fit or open SQLite."""
+import argparse
 from collections import Counter
 from datetime import datetime, timezone
 import csv
 import importlib.metadata
 import json
+import os
 from pathlib import Path
 import sys
 
@@ -13,20 +15,25 @@ from backend.domain import CHECKPOINTS, WINDOWS, is_traffic
 from backend.coordinates import apply_additions
 
 
-SOURCE_STUDY = APP_ROOT.parent / "research/studies/survival-2026-prediction"
+from scripts.bundle_runtime import SOURCE_STUDY
+
+ROSTER_PATH = "data/registry/court_metadata_enrichment/court_metadata_enriched.json"
 
 
-def export(study=SOURCE_STUDY):
+def export(study=SOURCE_STUDY, *, court_roster=None):
     import pandas as pd
     study = Path(study).resolve()
-    workspace = study.parents[2]
-    registry = workspace / "data/registry/court_metadata_enrichment/court_metadata_enriched.json"
+    if court_roster is None and len(study.parents) > 2 and study.parent.name == "studies":
+        court_roster = study.parents[2] / ROSTER_PATH
+    if court_roster is None or not Path(court_roster).is_file():
+        raise FileNotFoundError("Pass --court-roster with the reviewed national court roster JSON.")
+    registry = Path(court_roster).resolve()
     roster = json.loads(registry.read_text("utf-8"))
     out = study / "outputs/expanded_pooled"
     manifest = {"schema_version": 1, "created_utc": datetime.now(timezone.utc).isoformat(),
                 "cohort": "retained training only; PA/PN/MS; traffic excluded",
                 "checkpoints": list(CHECKPOINTS), "windows": list(WINDOWS),
-                "runtime_sha256": {}, "source_sha256": {str(registry.relative_to(workspace)): sha256(registry)},
+                "runtime_sha256": {}, "source_sha256": {ROSTER_PATH: sha256(registry)},
                 "numerical_versions": {n: importlib.metadata.version(n) for n in
                     ("numpy", "scipy", "pandas", "scikit-learn", "scikit-survival", "joblib")}}
     for relative in ("runtime.py", "pooled/encoding.py", "pooled/training.py", "pooled/cox.py",
@@ -131,6 +138,7 @@ def export(study=SOURCE_STUDY):
     if list(manifest["coverage"].values()) != [614, 394, 385, 376, 372] or len(courts) != 928:
         raise ValueError("Unexpected retained court coverage")
     destination = APP_ROOT / "data/catalog.json"
+    destination.parent.mkdir(parents=True, exist_ok=True)
     destination.write_text(json.dumps(manifest, ensure_ascii=False, separators=(",", ":"), allow_nan=False), encoding="utf-8")
     print(json.dumps({"courts": len(courts), "coverage": manifest["coverage"],
                       "models": dict(Counter(m["family"] for m in models)),
@@ -138,5 +146,11 @@ def export(study=SOURCE_STUDY):
 
 
 if __name__ == "__main__":
-    import os
-    export(Path(os.environ.get("COURT_STUDY_ROOT", SOURCE_STUDY)))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--source-study", type=Path, default=os.environ.get("COURT_STUDY_ROOT", SOURCE_STUDY))
+    parser.add_argument("--court-roster", type=Path, help="Reviewed national court roster JSON")
+    args = parser.parse_args()
+    try:
+        export(args.source_study, court_roster=args.court_roster)
+    except (OSError, ValueError) as error:
+        parser.exit(1, f"{error}\n")

@@ -4,20 +4,26 @@ A small local web application for exploring the saved Indonesian court survival 
 
 ## Start from source
 
-Requirements are Python 3.12, [uv](https://docs.astral.sh/uv/), Node.js 22.12 or later, and npm. From the application root, install the locked dependencies, run the source-only tests and build the frontend.
+Requirements are Git, Python 3.12, Node.js 22.12 or later, npm and uv. Clone the
+repository, then install the locked dependencies, run the source tests and build
+the frontend. [uv installation](https://docs.astral.sh/uv/getting-started/installation/)
 
-```powershell
-uv sync --frozen
-uv run --frozen python -B -m pytest -m "not deployment"
+```sh
+git clone https://github.com/compounder26/court-predictor.git
+cd court-predictor
+uv sync --locked --python 3.12
+uv run --locked python -B -m pytest -m "not deployment"
 npm ci --prefix frontend
 npm test --prefix frontend
 npm run build --prefix frontend
 ```
 
+On Windows PowerShell, use `npm.cmd` if script execution policy blocks `npm`.
+
 To explore the API from a source-only checkout, start FastAPI directly and open [the interactive API documentation](http://127.0.0.1:8765/docs).
 
 ```powershell
-uv run --frozen uvicorn backend.main:app --host 127.0.0.1 --port 8765 --no-access-log
+uv run --locked uvicorn backend.main:app --host 127.0.0.1 --port 8765 --no-access-log
 ```
 
 `/api/health` reports the server clock. Map, court metadata and prediction routes require the matching inference bundle. The public research code and aggregate filing counts are in the [companion study repository](https://github.com/compounder26/indonesian-court-survival).
@@ -26,7 +32,7 @@ uv run --frozen uvicorn backend.main:app --host 127.0.0.1 --port 8765 --no-acces
 
 Use an authorized deployment checkout that supplies `data/catalog.json` and `runtime/`. In a Git LFS checkout, run `git lfs install` and `git lfs pull` to retrieve the model objects. On Windows run `.\start.ps1`, then open [http://127.0.0.1:8765](http://127.0.0.1:8765). The launcher installs dependencies and builds the frontend if needed. Use `.\start.ps1 -Build` to rebuild or `.\start.ps1 -Port 8766` to change ports.
 
-On macOS or Linux, run the dependency and build commands above, then `uv run --frozen python -B scripts/run.py`. Compatible numerical wheels are required for the target platform. This checkout was verified on Windows.
+On macOS or Linux, run the dependency and build commands above, then `uv run --locked python -B scripts/run.py`. Compatible numerical wheels are required for the target platform. This checkout was verified on Windows.
 
 Runtime makes no external requests for maps or predictions and does not store form submissions. The worked examples use fictional process values.
 
@@ -55,7 +61,7 @@ The five Google Maps additions are Dilmil V-18 Kendari, Dilmil V-21 Manokwari, D
 To deliberately refresh aggregate metadata from the existing prepared data, without fitting:
 
 ```powershell
-.venv\Scripts\python.exe -B scripts/export_catalog.py
+uv run --locked python -B scripts/export_catalog.py --source-study "<study directory>" --court-roster "<roster JSON>"
 ```
 
 This maintainer-only exporter still needs the original study and national roster; it is not called by startup or prediction. It prefers hash-verified retained checkpoint cache projections; if absent, it reads already prepared Parquet through the existing read-only helpers. The national roster is at the workspace's `data/registry/court_metadata_enrichment/court_metadata_enriched.json`. Do not regenerate a catalog merely to suppress changed-model/hash errors; investigate their cause.
@@ -79,7 +85,12 @@ uv run --frozen python -B -m pytest
 npm run dev --prefix frontend
 ```
 
-Vite proxies `/api` to the local backend. The deployment suite compares all 65 saved estimators against predictions for synthetic profiles. The source suite covers input boundaries, catalog path handling, bundle preparation, uncertainty gating and API responses in a source-only checkout. Pytest uses the ignored `.pytest-tmp/` directory for test fixtures.
+Vite proxies `/api` to port 8765 by default. If you start the API on another
+port, set `COURT_PREDICTOR_PORT` to that port before running Vite. The deployment
+suite compares all 65 saved estimators against predictions for synthetic
+profiles. The source suite covers input boundaries, catalog path handling,
+bundle preparation, uncertainty gating and API responses in a source-only
+checkout. Pytest uses the ignored `.pytest-tmp/` directory for test fixtures.
 
 | Path | Contents |
 | --- | --- |
